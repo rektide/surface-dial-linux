@@ -15,6 +15,14 @@ use crate::error::{Error, Result};
 
 // TODO: stop using strings for errors lol
 
+#[derive(clap::Parser, Clone)]
+#[clap(about = "Surface Dial Linux Daemon")]
+pub struct Args {
+    /// Notification timeout in milliseconds (0 = never)
+    #[clap(long, default_value = "100")]
+    pub notification_timeout: u32,
+}
+
 pub struct Config {
     pub last_mode: usize,
 }

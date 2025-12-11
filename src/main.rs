@@ -14,10 +14,12 @@ use crate::controller::DialController;
 use crate::dial_device::DialDevice;
 use crate::error::{Error, Result};
 
+use clap::Parser;
 use notify_rust::{Hint, Notification, Timeout};
 use signal_hook::{iterator::Signals, SIGINT, SIGTERM};
 
 fn main() {
+    let args = config::Args::parse();
     let (terminate_tx, terminate_rx) = mpsc::channel::<Result<()>>();
 
     std::thread::spawn({
@@ -33,8 +35,9 @@ fn main() {
 
     std::thread::spawn({
         let terminate_tx = terminate_tx;
+        let args = args.clone();
         move || {
-            let _ = terminate_tx.send(controller_main());
+            let _ = terminate_tx.send(controller_main(args));
         }
     });
 
@@ -56,10 +59,16 @@ fn main() {
     };
 
     if !silent {
+        let timeout = if args.notification_timeout == 0 {
+            Timeout::Never
+        } else {
+            Timeout::Milliseconds(args.notification_timeout)
+        };
+        
         Notification::new()
             .hint(Hint::Transient(true))
             .hint(Hint::Category("device".into()))
-            .timeout(Timeout::Milliseconds(100))
+            .timeout(timeout)
             .summary("Surface Dial")
             .body(&msg)
             .icon(icon)
@@ -71,7 +80,7 @@ fn main() {
     std::process::exit(1);
 }
 
-fn controller_main() -> Result<()> {
+fn controller_main(_args: config::Args) -> Result<()> {
     println!("Started");
 
     let cfg = config::Config::from_disk()?;
