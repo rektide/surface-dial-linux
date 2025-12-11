@@ -47,6 +47,7 @@ pub struct DialController {
 
     new_mode: Arc<Mutex<Option<usize>>>,
     meta_mode: Box<dyn ControlMode>, // concrete type is always `MetaMode`
+    notification_timeout: u32,
 }
 
 impl DialController {
@@ -54,6 +55,7 @@ impl DialController {
         device: DialDevice,
         initial_mode: usize,
         modes: Vec<Box<dyn ControlMode>>,
+        notification_timeout: u32,
     ) -> DialController {
         let metas = modes.iter().map(|m| m.meta()).collect();
 
@@ -66,7 +68,8 @@ impl DialController {
             active_mode: ActiveMode::Normal(initial_mode),
 
             new_mode: new_mode.clone(),
-            meta_mode: Box::new(MetaMode::new(new_mode, initial_mode, metas)),
+            meta_mode: Box::new(MetaMode::new(new_mode, initial_mode, metas, notification_timeout)),
+            notification_timeout,
         }
     }
 
@@ -123,6 +126,7 @@ impl DialController {
 struct MetaMode {
     // constant
     metas: Vec<ControlModeMeta>,
+    notification_timeout: u32,
 
     // stateful (across invocations)
     current_mode: usize,
@@ -138,9 +142,11 @@ impl MetaMode {
         new_mode: Arc<Mutex<Option<usize>>>,
         current_mode: usize,
         metas: Vec<ControlModeMeta>,
+        notification_timeout: u32,
     ) -> MetaMode {
         MetaMode {
             metas,
+            notification_timeout,
 
             current_mode,
             new_mode,
@@ -158,11 +164,17 @@ impl ControlMode for MetaMode {
 
     fn on_start(&mut self, haptics: &DialHaptics) -> Result<()> {
         use notify_rust::*;
+        let timeout = if self.notification_timeout == 0 {
+            Timeout::Never
+        } else {
+            Timeout::Milliseconds(self.notification_timeout)
+        };
+        
         self.notif = Some(
             Notification::new()
                 .hint(Hint::Resident(true))
                 .hint(Hint::Category("device".into()))
-                .timeout(Timeout::Never)
+                .timeout(timeout)
                 .summary("Surface Dial")
                 .body(&format!(
                     "Entered Meta Mode (From Mode: {})",

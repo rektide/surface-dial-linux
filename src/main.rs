@@ -80,7 +80,7 @@ fn main() {
     std::process::exit(1);
 }
 
-fn controller_main(_args: config::Args) -> Result<()> {
+fn controller_main(args: config::Args) -> Result<()> {
     println!("Started");
 
     let cfg = config::Config::from_disk()?;
@@ -99,6 +99,7 @@ fn controller_main(_args: config::Args) -> Result<()> {
             Box::new(controller::controls::MediaWithVolume::new()),
             Box::new(controller::controls::Paddle::new()),
         ],
+        args.notification_timeout,
     );
 
     controller.run()
