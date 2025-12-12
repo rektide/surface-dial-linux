@@ -1,5 +1,6 @@
 use std::sync::{Arc, Mutex};
 
+use notify_rust::Timeout;
 use crate::dial_device::{DialDevice, DialEventKind, DialHaptics};
 use crate::error::{Error, Result};
 
@@ -47,7 +48,7 @@ pub struct DialController {
 
     new_mode: Arc<Mutex<Option<usize>>>,
     meta_mode: Box<dyn ControlMode>, // concrete type is always `MetaMode`
-    notification_timeout: u32,
+    notification_timeout: Timeout,
 }
 
 impl DialController {
@@ -55,7 +56,7 @@ impl DialController {
         device: DialDevice,
         initial_mode: usize,
         modes: Vec<Box<dyn ControlMode>>,
-        notification_timeout: u32,
+        notification_timeout: Timeout,
     ) -> DialController {
         let metas = modes.iter().map(|m| m.meta()).collect();
 
@@ -68,7 +69,7 @@ impl DialController {
             active_mode: ActiveMode::Normal(initial_mode),
 
             new_mode: new_mode.clone(),
-            meta_mode: Box::new(MetaMode::new(new_mode, initial_mode, metas, notification_timeout)),
+            meta_mode: Box::new(MetaMode::new(new_mode, initial_mode, metas, notification_timeout.clone())),
             notification_timeout,
         }
     }
@@ -126,7 +127,7 @@ impl DialController {
 struct MetaMode {
     // constant
     metas: Vec<ControlModeMeta>,
-    notification_timeout: u32,
+    notification_timeout: Timeout,
 
     // stateful (across invocations)
     current_mode: usize,
@@ -142,7 +143,7 @@ impl MetaMode {
         new_mode: Arc<Mutex<Option<usize>>>,
         current_mode: usize,
         metas: Vec<ControlModeMeta>,
-        notification_timeout: u32,
+        notification_timeout: Timeout,
     ) -> MetaMode {
         MetaMode {
             metas,
@@ -164,17 +165,12 @@ impl ControlMode for MetaMode {
 
     fn on_start(&mut self, haptics: &DialHaptics) -> Result<()> {
         use notify_rust::*;
-        let timeout = if self.notification_timeout == 0 {
-            Timeout::Never
-        } else {
-            Timeout::Milliseconds(self.notification_timeout)
-        };
         
         self.notif = Some(
             Notification::new()
                 .hint(Hint::Resident(true))
                 .hint(Hint::Category("device".into()))
-                .timeout(timeout)
+                .timeout(self.notification_timeout.clone())
                 .summary("Surface Dial")
                 .body(&format!(
                     "Entered Meta Mode (From Mode: {})",

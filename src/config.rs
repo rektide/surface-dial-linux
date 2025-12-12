@@ -1,6 +1,7 @@
 use std::fs;
 use std::io::prelude::*;
 
+use notify_rust::Timeout;
 use crate::error::{Error, Result};
 
 // This current implementation is incredibly barebones and brittle.
@@ -19,8 +20,17 @@ use crate::error::{Error, Result};
 #[clap(about = "Surface Dial Linux Daemon")]
 pub struct Args {
     /// Notification timeout in milliseconds (0 = never)
-    #[clap(long, default_value = "100")]
-    pub notification_timeout: u32,
+    #[clap(long, default_value = "100", value_parser = parse_timeout)]
+    pub notification_timeout: Timeout,
+}
+
+fn parse_timeout(s: &str) -> std::result::Result<Timeout, String> {
+    let ms = s.parse::<u32>().map_err(|e| format!("Invalid timeout value: {}", e))?;
+    Ok(if ms == 0 {
+        Timeout::Never
+    } else {
+        Timeout::Milliseconds(ms)
+    })
 }
 
 pub struct Config {

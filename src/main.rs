@@ -15,7 +15,7 @@ use crate::dial_device::DialDevice;
 use crate::error::{Error, Result};
 
 use clap::Parser;
-use notify_rust::{Hint, Notification, Timeout};
+use notify_rust::{Hint, Notification};
 use signal_hook::{iterator::Signals, SIGINT, SIGTERM};
 
 fn main() {
@@ -59,16 +59,10 @@ fn main() {
     };
 
     if !silent {
-        let timeout = if args.notification_timeout == 0 {
-            Timeout::Never
-        } else {
-            Timeout::Milliseconds(args.notification_timeout)
-        };
-        
         Notification::new()
             .hint(Hint::Transient(true))
             .hint(Hint::Category("device".into()))
-            .timeout(timeout)
+            .timeout(args.notification_timeout.clone())
             .summary("Surface Dial")
             .body(&msg)
             .icon(icon)
